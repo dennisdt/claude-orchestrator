@@ -48,8 +48,8 @@ maybe_attach() {
 # check skips state entries whose project directory has been removed; those
 # get surfaced by the orchestrator's own claude-state missing check instead.
 restore_missing() {
-  local name path kind revive
-  while IFS=$'\t' read -r name path kind; do
+  local name path kind flags revive cmd
+  while IFS=$'\t' read -r name path kind flags; do
     [[ -z "$name" ]] && continue
     if [[ ! -d "$path" ]]; then
       printf '[start-work] WARN %s -> %s: dir missing, skipping\n' "$name" "$path" >&2
@@ -59,9 +59,18 @@ restore_missing() {
     revive="$REVIVE"
     [[ "$kind" == "pi" ]] && revive="$PI_REVIVE"
     [[ "$kind" == "codex" ]] && revive="$CODEX_REVIVE"
-    printf '[start-work] restoring %s -> %s (%s)\n' "$name" "$path" "$kind"
+    # Recorded extra flags (e.g. --chrome) ride in via the wrapper's env var.
+    cmd="$revive"
+    if [[ -n "$flags" ]]; then
+      case "$kind" in
+        claude) cmd="CLAUDE_REVIVE_EXTRA_FLAGS=$(printf %q "$flags") $revive" ;;
+        codex)  cmd="CODEX_REVIVE_EXTRA_FLAGS=$(printf %q "$flags") $revive" ;;
+        *) printf '[start-work] WARN %s: %s takes no extra flags, ignoring %s\n' "$name" "$kind" "$flags" >&2 ;;
+      esac
+    fi
+    printf '[start-work] restoring %s -> %s (%s%s)\n' "$name" "$path" "$kind" "${flags:+ $flags}"
     tmux new-window -t work -c "$path" -n "$name"
-    tmux send-keys -t "work:$name" "$revive" Enter
+    tmux send-keys -t "work:$name" "$cmd" Enter
     if [[ "$kind" == "pi" ]]; then
       sleep 3
       tmux send-keys -t "work:$name" '/remote-pi' Enter

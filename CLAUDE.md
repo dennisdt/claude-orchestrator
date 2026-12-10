@@ -14,6 +14,8 @@ tmux send-keys -t work:<short-name> '$CLAUDE_ORCHESTRATOR_HOME/bin/claude-revive
 $CLAUDE_ORCHESTRATOR_HOME/bin/claude-state add <short-name> <directory>
 ```
 
+To launch with extra `claude` flags (e.g. `--chrome`), prefix the wrapper with `CLAUDE_REVIVE_EXTRA_FLAGS=--chrome ` (quote multiple: `CLAUDE_REVIVE_EXTRA_FLAGS='--chrome --foo' `) and append the same flags to `claude-state add` (`... add <short-name> <directory> claude --chrome`) so restores reapply them. Codex works the same with `CODEX_REVIVE_EXTRA_FLAGS` and kind `codex`. To add flags to a running session, replace its window (kill + spawn with the recipe above); `add` is an upsert, so re-running it without flags clears them.
+
 `claude-revive` wraps `claude --dangerously-skip-permissions --remote-control` in a respawn loop: on any exit, it auto-restarts with `--continue` so history is preserved. If that directory already has a prior Claude conversation on disk, the wrapper resumes it from the very first launch. Ctrl+C during the 5s grace window stops the loop.
 
 ### Codex session
@@ -92,7 +94,7 @@ On your first response after startup (the first user message you receive in a fr
 $CLAUDE_ORCHESTRATOR_HOME/bin/claude-state missing
 ```
 
-This is a fallback for the cases auto-restore couldn't handle (usually a deleted project directory) or the rare case where `start-work.sh` hasn't run yet. Each non-empty line is `<name>\t<path>\t<kind>` for such a session (`kind` is `claude`, `codex`, or `pi`). If there is output, tell the user which sessions are still missing and offer either to respawn them (after they confirm the directory is back, using the recipe matching `<kind>`) or to remove the stale entries with `claude-state remove`. If there's no output, do not mention restoration at all.
+This is a fallback for the cases auto-restore couldn't handle (usually a deleted project directory) or the rare case where `start-work.sh` hasn't run yet. Each non-empty line is `<name>\t<path>\t<kind>[\t<flags>]` for such a session (`kind` is `claude`, `codex`, or `pi`; `flags` are recorded extra CLI flags). If there is output, tell the user which sessions are still missing and offer either to respawn them (after they confirm the directory is back, using the recipe matching `<kind>`, with any recorded flags) or to remove the stale entries with `claude-state remove`. If there's no output, do not mention restoration at all.
 
 Do this check **once per fresh startup** — if you've already checked in this conversation, don't check again. Do NOT track or restore the orchestrator window itself; only project windows belong in state.
 
